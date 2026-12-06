@@ -161,7 +161,7 @@ def route(method, path, body):
         return handlehealth_check()
 
     # Nothing matched: 404 Not Found, as plain text. (Your turn, exercise 2, changes this.)
-    return build_response(404, "text/plain; charset=utf-8", {"error":"Not found"})
+    return json_response(404, {"error": "Not found"})
 
 def main():
     # Lesson 3 again: pick up a handset (IPv4, TCP), allow quick restarts, claim port 8000, switch the ringer on.
