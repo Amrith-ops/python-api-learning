@@ -145,7 +145,6 @@ def handlehealth_check():
     """GET /health: return a simple health check response."""
     return json_response(200, {"status": "ok"})
 
-
 def route(method, path, body):
     """The counter clerk: look at WHAT the customer wants (method) and WHERE (path), pick the right reply."""
     if method == "GET" and path == "/":
@@ -163,7 +162,6 @@ def route(method, path, body):
 
     # Nothing matched: 404 Not Found, as plain text. (Your turn, exercise 2, changes this.)
     return build_response(404, "text/plain; charset=utf-8", {"error":"Not found"})
-
 
 def main():
     # Lesson 3 again: pick up a handset (IPv4, TCP), allow quick restarts, claim port 8000, switch the ringer on.
