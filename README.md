@@ -13,14 +13,14 @@ cd python-api-learning
 ## What you need
 
 - Python 3.10 or newer (`python --version` to check)
-- Lesson 3 uses only Python's standard library, so there is nothing to install.
+- Lessons 3 and 4 use only Python's standard library, so there is nothing to install.
 
 ## Lessons
 
 1. Layers, IP, ports and the TCP handshake (in chat, no code)
 2. DNS (in chat, no code)
 3. [TCP vs UDP and sockets](lesson-03-sockets/)
-4. HTTP in depth (coming)
+4. [HTTP in depth: a tiny HTTP server on raw sockets](lesson-04-http/)
 5. TLS and HTTPS (coming)
 6. Proxies, load balancers and API styles (coming)
 
