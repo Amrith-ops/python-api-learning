@@ -14,6 +14,7 @@ cd python-api-learning
 
 - Python 3.10 or newer (`python --version` to check)
 - Lessons 3 and 4 use only Python's standard library, so there is nothing to install.
+- Lesson 5 needs one package to make a practice certificate: `python -m pip install cryptography`
 
 ## Lessons
 
@@ -21,7 +22,7 @@ cd python-api-learning
 2. DNS (in chat, no code)
 3. [TCP vs UDP and sockets](lesson-03-sockets/)
 4. [HTTP in depth: a tiny HTTP server on raw sockets](lesson-04-http/)
-5. TLS and HTTPS (coming)
+5. [TLS and HTTPS: the locked box on top of TCP](lesson-05-tls/)
 6. Proxies, load balancers and API styles (coming)
 
 After the foundations: the grocery order service, built step by step.

@@ -27,3 +27,7 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Certificates and private keys (lesson 5 makes practice ones; never commit keys)
+*.pem
+*.key
