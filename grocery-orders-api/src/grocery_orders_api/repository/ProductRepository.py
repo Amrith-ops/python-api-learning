@@ -8,6 +8,7 @@ class ProductRepository:
         self.categories = {}
         self.products_by_category = {}
         self.next_id = 1
+    
     def create_product(self, product: ProductCreate) -> Product:
         product_created = Product(
             id=self.next_id,
@@ -59,6 +60,9 @@ class ProductRepository:
 
     def list_all_categories(self) -> list[str]:
         return list(self.products_by_category.keys())
+
+    def is_product_present(self,product_name: str):
+        return any([product_name == product.name for product in self.products.values()])
 
     
     
