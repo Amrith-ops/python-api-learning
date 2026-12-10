@@ -11,6 +11,13 @@ class ProductOut(BaseModel):
     name: str
     category: str
 
+class OrderItem(BaseModel):
+    product_id: int
+    quantity: int = Field(gt=0)
+
+class OrderCreate(BaseModel):
+    items_orders: list[OrderItem] = Field(min_items=1)
+
 products: dict[int, dict] = {}
 next_id = 1
 
@@ -64,3 +71,13 @@ def delete_product(pid: int):
     print(f"Deleting product with id {pid}: {product}")
     del products[pid]
     return Response(status_code=204)
+
+@app.post("/orders", status_code=201)
+def create_orders(order: OrderCreate, response:Response):
+    print(f"Creating order with items: {order.items_orders}")
+    for item in order.items_orders:
+        product = find_product(item.product_id)
+        if not product:
+            raise HTTPException(status_code=404, detail=f"Product with id {item.product_id} not found")
+    response.headers["Location"] = f"/v1/orders/1"
+    return {"message": "Order created successfully"}
