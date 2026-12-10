@@ -25,7 +25,9 @@ class OrderRepository:
             status="pending"
         )
         self.orders[self.next_order_id] = order_created
-        self.customer_orders[order.customer_id] = order_created
+        if not self.customer_orders.get(order.customer_id,None):
+            self.customer_orders[order.customer_id] = []
+        self.customer_orders[order.customer_id].append(order_created)
         self.next_order_id += 1
         return self.orders[self.next_order_id - 1]
 
@@ -38,9 +40,3 @@ class OrderRepository:
         if customer_id not in self.customer_orders:
             return []
         return [self.customer_orders[customer_id]]
-    def update_order_status(self, order_id: int, status: str) -> Order:
-        if order_id not in self.orders:
-            raise OrderNotFoundException(order_id)
-        order = self.orders[order_id]
-        order.status = status
-        return order
