@@ -16,3 +16,15 @@ class CategoryNotFoundException(Exception):
         self.category = category
         self.message = f"Category {category} not found"
         super().__init__(self.message)
+
+class CancelShippedOrderException(Exception):
+    def __init__(self,order_id:int):
+        self.order_id = order_id
+        self.message = f"Cannot cancel shipped order with id {order_id}"
+        super().__init__(self.message)
+
+class ProductDuplicateInsertException(Exception):
+    def __init__(self, product_name: str):
+        self.name = product_name
+        self.message = f"Cannot insert product in db, because product name already exist"
+        super().__init__(self.message)
