@@ -1,91 +1,162 @@
-Lesson learnt from the crud operation given above:
+# Grocery Orders API
 
-in case of path parameter, the parameter name defined in url must match with argument name in the method or handler
-i don't have to build the response json, just return the python object --> that object is converted into json and sent as response, i don't have to define status in case of success scenarios
-i don't have to convert the incoming json object to python object, pydantic is handling it
-i don't have to validate the schema of the incoming object pydantic is handling and its sending error response automatically
-if the incoming body has json, then method should have argument and datatype assigned to pydantic instance class
-in case of filter, the filter is not defined in the path code, its defined in the handler code as arguments (this i don't know why)
+A FastAPI learning project that demonstrates request validation, Pydantic schemas,
+layered architecture, shared in-memory repositories, and HTTP error handling.
 
-+# Step 4 learnings: layers, wiring, errors, validation
-+
-+## In my own words
-+
-+### Layers
-+- **Service layer:** holds the common business logic. It isn't used by the handler alone, other modules (a nightly job, an admin tool) use it too.
-+- **Repository layer:** only fetches details from the store and saves updates to it (a dict today, a database later). No business rules.
-+- **Handler layer:** handles the request and the response. FastAPI uses the Pydantic input model to turn the JSON body into a Python object and validate it. To keep unwanted fields out of the response, a response Pydantic model is set, and any field not in that output schema is removed.
-+
-+### Wiring / dependency injection
-+- Earlier I created the instances a class needed inside the service or repository constructor. That made me realise I was creating two different repositories instead of sharing one.
-+- **Design principle:** always pass the object a class depends on from outside the class, as constructor arguments.
-+- If the handler created the instances, every request would get new instances, and the data from the earlier request would be gone.
-+- So a wiring file creates the objects once, manually, and passes them to the other classes. "Manually" matters: if a new class is added tomorrow, I have to create its instance in the wiring and pass it on myself. Next goal: handle this automatically (FastAPI `Depends`, or a container).
-+
-+### Handling errors
-+- If a function in the handler, service or repository raises an error, let it pass up to the API handler without catching it.
-+- Register the exception with FastAPI using `app.exception_handler`. FastAPI matches the raised exception with the registered exception classes. If that exact class isn't registered, it goes up to the parent class and uses that handler. FastAPI acts as the router to the custom exception handler.
-+- The exception handler receives the original incoming request and the exception, and whatever it returns becomes the response.
-+- Without a handler: the client gets a plain 500 with no details, the terminal shows the traceback, and the server keeps running.
-+
-+### Data validation
-+- **Model classes** match what the store or database returns (internal fields such as cost price and stock).
-+- **Schema classes** are separate, for input and output. The input schema matches the JSON the user must send. The output schema matches what we choose to send back and what we leave out.
-+
-+## Visual notes
-+
-+### How one request flows through the layers
-+```mermaid
-+flowchart LR
-+    C[Client] -->|JSON| F[FastAPI]
-+    F -->|"input schema checks shape (422 if bad)"| H[Handler / controller]
-+    H --> S[Service: business rules]
-+    S --> R[Repository: save and fetch]
-+    R --> D[(Store: dict now, DB later)]
-+    D --> R --> S -->|internal model| H
-+    H -->|"output schema filters fields"| F -->|JSON| C
-+```
-+
-+### The two-fridges bug and the fix
-+```mermaid
-+flowchart TB
-+    subgraph Bug["Before: each class builds its own store"]
-+        PS1[ProductService] --> PR1[(ProductRepository A: has Banana)]
-+        OR1[OrderRepository] -->|"ProductRepository() inside __init__"| PR2[(ProductRepository B: empty)]
-+    end
-+    subgraph Fix["After: wiring builds once and shares"]
-+        W[wiring] --> PR3[(one ProductRepository)]
-+        W --> PS2[ProductService]
-+        W --> OS2[OrderService]
-+        PS2 --> PR3
-+        OS2 --> PR3
-+    end
-+```
-+
-+### The dependency injection ladder (each step fixes the one before)
-+| Step | Approach | What it fixes | What is still missing |
-+|---|---|---|---|
-+| 1 | Class builds its own store | nothing | two separate stores |
-+| 2 | Pass stores in, built in the handler | hidden second store | new empty stores every request |
-+| 3 | **wiring file, built once** (done) | data lasts between requests | manual, tests can't swap a fake store |
-+| 4 | FastAPI `Depends` + `lru_cache` | fake stores in tests | only works inside handlers |
-+| 5 | Own container (register + read type hints) | automatic, works anywhere | I maintain it |
-+| 6 | Library container | ready-made | just recognise it |
-+
-+### How an error travels
-+```mermaid
-+flowchart BT
-+    R["repository.get(99) raises ProductNotFound"] --> S["service: no try/except"]
-+    S --> H["handler: no try/except"]
-+    H --> F["FastAPI: is there a handler for ProductNotFound? no. Parent NotFound? yes"]
-+    F --> N["not_found(request, exc) returns 404 + message"]
-+```
-+
-+| Error family | Examples | Status |
-+|---|---|---|
-+| `NotFound` | ProductNotFound, OrderNotFound, CategoryNotFound | 404 |
-+| `Conflict` | ProductAlreadyExists, OutOfStock, InvalidOrderStatus | 409 |
-+| Pydantic validation | bad body or query | 422 (FastAPI built-in) |
-+| anything unhandled | bugs | 500 |
--- 
-2.43.0
+## Features
+
+- Create and retrieve products
+- List products or filter them by category
+- Validate incoming JSON with Pydantic
+- Hide internal fields such as `cost_price_paise`
+- Return consistent `404` and `409` responses for domain errors
+- Store data in memory for the lifetime of the server process
+
+## Requirements
+
+- Python 3.11 or newer
+- [uv](https://docs.astral.sh/uv/)
+
+## Getting Started
+
+Run the API from the project directory:
+
+```powershell
+uv run uvicorn grocery_orders_api.main:app --reload
+```
+
+Open:
+
+- Swagger UI: http://127.0.0.1:8000/docs
+- OpenAPI JSON: http://127.0.0.1:8000/openapi.json
+- Health check: http://127.0.0.1:8000/health
+
+## API
+
+### Health check
+
+```http
+GET /health
+```
+
+Response:
+
+```json
+{
+  "status": "ok"
+}
+```
+
+### Create a product
+
+```http
+POST /products
+Content-Type: application/json
+```
+
+Request body:
+
+```json
+{
+  "name": "Banana",
+  "category": "Fruits",
+  "price_paise": 4000,
+  "cost_price_paise": 3000,
+  "stock": 40
+}
+```
+
+Successful response (`201 Created`):
+
+```json
+{
+  "id": 1,
+  "name": "Banana",
+  "category": "Fruits",
+  "price_paise": 4000,
+  "stock": 40
+}
+```
+
+The response includes a `Location: /products/{id}` header.
+
+### List products
+
+```http
+GET /products
+GET /products?category=Fruits
+```
+
+### Get a product
+
+```http
+GET /products/{product_id}
+```
+
+## Request Validation
+
+Pydantic validates request bodies and query values before a handler runs.
+
+| Field | Validation |
+| --- | --- |
+| `name` | 1-100 characters |
+| `category` | At least 1 character |
+| `price_paise` | Greater than 0 |
+| `cost_price_paise` | Greater than 0 |
+| `stock` | 0 or greater |
+
+Invalid request data returns `422 Unprocessable Entity`.
+
+## Errors
+
+| Situation | HTTP status |
+| --- | --- |
+| Product or category not found | `404 Not Found` |
+| Product name already exists | `409 Conflict` |
+| Invalid request body or field | `422 Unprocessable Entity` |
+
+## Project Structure
+
+```text
+src/grocery_orders_api/
+├── api/
+│   └── product_controller.py  # FastAPI routes
+├── models/
+│   └── products.py            # Internal product model
+├── repository/
+│   └── product_repository.py  # In-memory storage
+├── schemas/
+│   └── products.py            # Pydantic input and output models
+├── services/
+│   └── product_service.py     # Product business rules
+├── wiring/
+│   └── wiring.py              # Creates and connects shared objects
+├── errors/
+│   └── errors.py              # Domain exceptions
+└── main.py                    # Application setup and error handlers
+```
+
+## Request Flow
+
+```text
+HTTP request
+    -> FastAPI route
+    -> Pydantic schema validation
+    -> Product service
+    -> Product repository
+    -> In-memory store
+    -> Pydantic response schema
+    -> HTTP response
+```
+
+The service contains business rules. The repository only stores and retrieves
+data. The API handler translates HTTP requests and responses. Domain exceptions
+are registered in `main.py` and converted to HTTP status codes.
+
+## Testing
+
+Run the test suite:
+
+```powershell
+uv run pytest -q
+```
