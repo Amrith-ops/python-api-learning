@@ -1,10 +1,15 @@
-from grocery_orders_api.repository.order_repository import OrderRepository
-from grocery_orders_api.repository.product_repository import ProductRepository
+
 from grocery_orders_api.services.order_service import OrderService
 from grocery_orders_api.services.product_service import ProductService
+from grocery_orders_api.container.container import Container
 
-product_repo = ProductRepository()
-order_repo = OrderRepository()
+"""
+The container builds repositories and services recursively. One Container
+instance is used so repositories are cached and shared across services.
+"""
 
-product_service = ProductService(product_repo)
-order_service = OrderService(order_repo, product_repo)   # same product_repo
+container = Container()
+product_service = container.get_object(ProductService)
+order_service = container.get_object(OrderService)
+
+print(f"product service created in dependency container: {product_service}")
