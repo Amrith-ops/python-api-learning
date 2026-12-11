@@ -8,7 +8,25 @@ class Container:
         self.final_class_wired = {}
 
     def build(self, cls):
-        """Build a class and recursively build custom-class constructor dependencies."""
+        """
+        Build this class recursively.
+
+        For constructor arguments that are themselves classes, build the
+        dependency class first, then pass that instance into this constructor.
+        While constructing a recursive function ask these question in step by step:
+        1. What is the logic which you want to repeatedly execute across shrinking output?
+        2. When you want or under which condition you want to self-call the function? (for ex
+        in this case when a field is a class type do a self call)
+        3. What is the output which you want to return repeatedly once recursive function call
+        completes the execution? (for ex here returing a instance by passing dependency classes
+        in constructor arguments)
+        4. When should the recursive function execution stops i.e what is the smallest function?
+        (for ex here a recursive function stops when there are no more class dependencies i,e a
+        class should only have instance fields like str, int etc no custom classes
+        )
+        How does a final output builds like:
+            build(build(build(reposervice)))
+        """
         if cls in self.final_class_wired:
             return self.final_class_wired[cls]
 
