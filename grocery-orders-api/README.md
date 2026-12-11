@@ -217,6 +217,58 @@ The request body contains only the fields that should change.
 DELETE /products/{product_id}
 ```
 
+## Order API
+
+### Create an order
+
+```http
+POST /orders
+Content-Type: application/json
+```
+
+```json
+{
+  "customer_id": 101,
+  "items_orders": [
+    {
+      "product_id": 1,
+      "quantity": 2
+    }
+  ]
+}
+```
+
+The response includes a `Location: /orders/{id}` header.
+
+### Get an order
+
+```http
+GET /orders/{order_id}
+```
+
+### List a customer's orders
+
+```http
+GET /orders?customer_id=101
+```
+
+### Ship an order
+
+```http
+POST /orders/{order_id}/ship
+```
+
+Only pending or paid orders can be shipped.
+
+### Cancel an order
+
+```http
+POST /orders/{order_id}/cancel
+```
+
+Cancelling a pending or paid order restores each product's stock. Shipped or
+already cancelled orders cannot be cancelled.
+
 ## Request Validation
 
 Pydantic validates request bodies and query values before a handler runs.
