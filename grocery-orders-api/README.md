@@ -3,6 +3,109 @@
 A FastAPI learning project that demonstrates request validation, Pydantic schemas,
 layered architecture, shared in-memory repositories, and HTTP error handling.
 
+## Learning Notes
+
+These notes are the important lessons from building this API.
+
+### FastAPI and Pydantic
+
+- A path parameter name in the route must match the argument name in the handler.
+- Pydantic converts the JSON body into a Python object and performs validation.
+- If the body has JSON, the handler accepts a Pydantic model as an argument.
+- Pydantic automatically returns `422 Unprocessable Entity` for invalid input.
+- A Pydantic response model controls the fields returned to the client. Internal
+  fields such as `cost_price_paise` are not exposed.
+- FastAPI normally converts a returned Python object into JSON. It is not necessary
+  to build the response JSON manually.
+- Successful handlers do not need to set a status code explicitly when the route
+  decorator already defines it.
+- Query filters are regular function arguments that are not included in the path.
+  For example, `category: str | None = None` receives `?category=Fruits`.
+
+### Layered Design
+
+- **Handler/controller:** receives HTTP input and returns HTTP output.
+- **Schema:** validates external input and shapes external output.
+- **Service:** contains business rules.
+- **Repository:** stores and retrieves data without applying business rules.
+- **Model:** represents the internal domain data.
+
+```mermaid
+flowchart LR
+    C[Client] -->|JSON| F[FastAPI]
+    F -->|Pydantic validation| H[Handler]
+    H --> S[Service]
+    S --> R[Repository]
+    R --> D[(In-memory store)]
+    D --> R --> S --> H
+    H -->|Pydantic response schema| F
+    F -->|JSON| C
+```
+
+### Dependency Wiring
+
+The repository and service objects are passed into the objects that need them.
+This is manual dependency wiring and is done once in
+`src/grocery_orders_api/wiring/wiring.py`.
+
+Why it matters:
+
+- If a class creates its own repository, another class may receive a different
+  in-memory store.
+- Creating the repository inside each request can also lose data between requests.
+- The product and order services must receive the same `ProductRepository` instance
+  so an order can see products created by the product service.
+
+```mermaid
+flowchart TB
+    W[wiring.py] --> PR[(one shared ProductRepository)]
+    W --> OR[(OrderRepository)]
+    W --> PS[ProductService]
+    W --> OS[OrderService]
+    PS --> PR
+    OS --> PR
+    OS --> OR
+```
+
+Later, FastAPI `Depends` or a dependency container can replace the manual wiring.
+It is useful to understand manual wiring first because it makes the shared object
+relationship visible.
+
+### Error Handling
+
+Domain exceptions should represent business problems, not HTTP details. They are
+raised in the service or repository and allowed to travel upward without being
+silently caught.
+
+FastAPI exception handlers in `main.py` convert the domain exceptions to HTTP
+responses:
+
+| Exception family | HTTP status | Examples |
+| --- | --- | --- |
+| `NotFound` | `404` | `ProductNotFound`, `OrderNotFound`, `CategoryNotFound` |
+| `Conflict` | `409` | `ProductAlreadyExists`, `OutOfStock`, `InvalidOrderStatus` |
+| Pydantic validation | `422` | Invalid or missing request fields |
+| Unhandled exception | `500` | Unexpected application bugs |
+
+```mermaid
+flowchart BT
+    R["Repository raises ProductNotFound"] --> S["Service lets it pass"]
+    S --> H["Handler lets it pass"]
+    H --> F["FastAPI chooses a NotFound handler"]
+    F --> N["404 JSON response"]
+```
+
+### Input and Output Models
+
+- Internal models describe what the application stores, including fields used
+  internally.
+- `ProductCreate` describes the JSON accepted when creating a product.
+- `ProductUpdate` describes optional fields accepted by a partial update.
+- `ProductOut` describes the safe fields returned to a client.
+
+Keeping input and output schemas separate prevents a client from controlling
+internal data and prevents internal data from leaking accidentally.
+
 ## Features
 
 - Create and retrieve products
@@ -91,6 +194,27 @@ GET /products?category=Fruits
 
 ```http
 GET /products/{product_id}
+```
+
+### List categories
+
+```http
+GET /products/categories
+```
+
+### Update a product
+
+```http
+PATCH /products/{product_id}
+Content-Type: application/json
+```
+
+The request body contains only the fields that should change.
+
+### Delete a product
+
+```http
+DELETE /products/{product_id}
 ```
 
 ## Request Validation
