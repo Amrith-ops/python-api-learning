@@ -26,3 +26,7 @@ class ProductOut(BaseModel):
     stock: int
 
     model_config = {"from_attributes": True}
+
+class ProductPage(BaseModel):
+    items: list[ProductOut]
+    next_cursor: int | None

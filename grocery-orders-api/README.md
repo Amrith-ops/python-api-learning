@@ -122,7 +122,22 @@ internal data and prevents internal data from leaking accidentally.
 
 ## Getting Started
 
-Run the API from the project directory:
+From Windows PowerShell, run the API with the project script:
+
+```powershell
+.\start-api.ps1
+```
+
+The script locates `uv` even when it is not in the current PATH and runs
+`uv sync` before starting FastAPI.
+
+To use a different address or port:
+
+```powershell
+.\start-api.ps1 -HostAddress 0.0.0.0 -Port 8080
+```
+
+You can also run the equivalent command manually:
 
 ```powershell
 uv run uvicorn grocery_orders_api.main:app --reload

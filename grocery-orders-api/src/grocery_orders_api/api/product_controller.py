@@ -1,6 +1,6 @@
-from fastapi import APIRouter,Response
+from fastapi import APIRouter, Response, Query
 from grocery_orders_api.wiring.wiring import product_service
-from grocery_orders_api.schemas.products import ProductCreate, ProductOut, ProductUpdate
+from grocery_orders_api.schemas.products import ProductCreate, ProductOut, ProductUpdate, ProductPage
 
 product_router = APIRouter(prefix="/products",tags=["products"])
 
@@ -17,6 +17,14 @@ def list_products(category: str | None = None):
 @product_router.get("/categories")
 def list_categories():
     return product_service.list_categories()
+
+@product_router.get("/page", response_model=ProductPage)
+def list_page(
+    limit: int = Query(default=2, ge=1, le=100),
+    cursor: int | None = None,
+):
+    list_items, next_cursor = product_service.list_page(cursor, limit)
+    return ProductPage(items=list_items, next_cursor=next_cursor)
 
 @product_router.get("/{product_id}", response_model=ProductOut)
 def get_product(product_id:int):

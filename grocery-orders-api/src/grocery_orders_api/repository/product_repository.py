@@ -43,6 +43,13 @@ class ProductRepository:
     def list_all(self) -> list[Product]:
         return list(self._products.values())
 
+    def list_pages(self,cursor:int | None, limit = 2):
+        index_sorted = sorted(self._products)
+        if cursor is not None:
+            index_sorted = [i for i in index_sorted if i > cursor]
+        return [self._products[i] for i in index_sorted[: limit] ]
+
+
     def list_by_category(self, category: str) -> list[Product]:
         # Filtering on read means there's no second dict to keep in step
         # when a product changes category or is deleted.
