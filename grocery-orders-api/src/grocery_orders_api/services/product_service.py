@@ -11,7 +11,6 @@ class ProductService:
         # The repository is passed in, not created here, so every service
         # shares the same store. Depends will do this hand-over later.
         self.products = products
-        self.next_cursor = 0
 
     def create_product(self, data: ProductCreate) -> Product:
         if self.products.name_exists(data.name):
@@ -43,15 +42,6 @@ class ProductService:
     def list_categories(self) -> list[str]:
         return self.products.list_categories()
 
-    def list_page(self,cursor:int |None, limit = 2) :
-        product_list = self.products.list_pages(cursor,limit)
-        """
-        Limit is taken as comparison here, handles when the number of
-        products are in odd number
-        """
-        if len(product_list) == limit:
-            self.next_cursor = product_list[-1].id
-        else:
-            self.next_cursor = None
-        return product_list, self.next_cursor
+    def list_page(self, cursor: int | None, limit: int = 2):
+        return self.products.list_pages(cursor, limit)
 

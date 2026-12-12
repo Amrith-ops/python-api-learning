@@ -43,11 +43,16 @@ class ProductRepository:
     def list_all(self) -> list[Product]:
         return list(self._products.values())
 
-    def list_pages(self,cursor:int | None, limit = 2):
-        index_sorted = sorted(self._products)
+    def list_pages(self, cursor: int | None, limit: int = 2) -> tuple[list[Product], int | None]:
+        """Return a page and the ID cursor for the next page."""
+        ordered_ids = sorted(self._products)
         if cursor is not None:
-            index_sorted = [i for i in index_sorted if i > cursor]
-        return [self._products[i] for i in index_sorted[: limit] ]
+            ordered_ids = [product_id for product_id in ordered_ids if product_id > cursor]
+
+        page_ids = ordered_ids[:limit]
+        items = [self._products[product_id] for product_id in page_ids]
+        next_cursor = page_ids[-1] if len(ordered_ids) > len(page_ids) else None
+        return items, next_cursor
 
 
     def list_by_category(self, category: str) -> list[Product]:

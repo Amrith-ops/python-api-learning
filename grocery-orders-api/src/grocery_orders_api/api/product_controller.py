@@ -21,7 +21,7 @@ def list_categories():
 @product_router.get("/page", response_model=ProductPage)
 def list_page(
     limit: int = Query(default=2, ge=1, le=100),
-    cursor: int | None = None,
+    cursor: int | None = Query(default=None, ge=1),
 ):
     list_items, next_cursor = product_service.list_page(cursor, limit)
     return ProductPage(items=list_items, next_cursor=next_cursor)
