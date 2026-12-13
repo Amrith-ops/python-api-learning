@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from grocery_orders_api.errors.errors import ProductNotFound
 from grocery_orders_api.models.products import Product
@@ -16,7 +16,7 @@ class ProductRepository:
         self._products: dict[int, Product] = {}
         self._next_id = 1
 
-    def to_productrow(product: Product):
+    def to_productrow(self,product: Product):
         return ProductRecord(
             name = product.name,
             category = product.category,
@@ -25,10 +25,11 @@ class ProductRepository:
             stock = product.stock
         )
 
-    def from_productrow(product_row: ProductRecord) -> Product:
+    def from_productrow(self,product_row: ProductRecord) -> Product:
         return Product(
             id = product_row.id,
             name = product_row.name,
+            category = product_row.category,
             price_paise=product_row.price_paise,
             cost_price_paise=product_row.cost_price_paise,
             stock=product_row.stock
@@ -37,34 +38,26 @@ class ProductRepository:
     def add(self, name: str, category: str, price_paise: int,
             cost_price_paise: int, stock: int) -> Product:
         product = Product(
-            id=self._next_id,
+            id=0,
             name=name,
             category=category,
             price_paise=price_paise,
             cost_price_paise=cost_price_paise,
             stock=stock,
         )
-        self._products[product.id] = product
-        self._next_id += 1
         product_row = self.to_productrow(product)
         with Session(engine) as session:
-            session.add(
-                product_row
-            )
+            session.add(product_row)
             session.commit()
-        return self.from_productrow(product_row)
+            session.refresh(product_row)
+            return self.from_productrow(product_row)
 
     def get(self, product_id: int) -> Product:
-        product = None
         with Session(engine) as session:
             row = session.get(ProductRecord, product_id)
             if row is None:
                 raise ProductNotFound(product_id)
-            product = self.from_productrow(row)
-        product = self._products.get(product_id)
-        if product is None:
-            raise ProductNotFound(product_id)
-        return product
+            return self.from_productrow(row)
 
     def save(self, product: Product) -> Product:
         if product.id not in self._products:
@@ -73,23 +66,38 @@ class ProductRepository:
         return product
 
     def delete(self, product_id: int) -> None:
-        if product_id not in self._products:
-            raise ProductNotFound(product_id)
-        del self._products[product_id]
+        with Session(engine) as session:
+            row = session.get(ProductRecord, product_id)
+            if row is None:
+                raise ProductNotFound(product_id)
+            session.delete(row)
+            session.commit()
 
     def list_all(self) -> list[Product]:
-        return list(self._products.values())
+        with Session(engine) as session:
+            statement = select(ProductRecord).order_by(ProductRecord.id)
+            product_rows = session.scalars(statement).all()
+            return [
+                self.from_productrow(product_row)
+                for product_row in product_rows
+            ]
 
-    def list_pages(self, cursor: int | None, limit: int = 2) -> tuple[list[Product], int | None]:
-        """Return a page and the ID cursor for the next page."""
-        ordered_ids = sorted(self._products)
+
+    def list_pages(self, cursor: int | None, limit: int = 2) -> tuple[list[Product], int|None]:
+        statement = select(ProductRecord).order_by(ProductRecord.id)
         if cursor is not None:
-            ordered_ids = [product_id for product_id in ordered_ids if product_id > cursor]
+            statement = statement.where(ProductRecord.id > cursor)
+        statement = statement.limit(limit + 1)
 
-        page_ids = ordered_ids[:limit]
-        items = [self._products[product_id] for product_id in page_ids]
-        next_cursor = page_ids[-1] if len(ordered_ids) > len(page_ids) else None
-        return items, next_cursor
+        with Session(engine) as session:
+            product_records = session.scalars(statement).all()
+
+        has_next_page = len(product_records) > limit
+        page_records = product_records[:limit]
+        next_cursor = page_records[-1].id if has_next_page and page_records else None
+        products = [self.from_productrow(record) for record in page_records]
+        return products, next_cursor
+
 
 
     def list_by_category(self, category: str) -> list[Product]:

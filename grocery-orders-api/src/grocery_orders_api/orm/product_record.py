@@ -6,7 +6,7 @@ class Base(DeclarativeBase):
 class ProductRecord(Base):
     __tablename__ = "products"
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[int]
+    name: Mapped[str]
     category: Mapped[str]
     price_paise: Mapped[int]
     cost_price_paise: Mapped[int]
