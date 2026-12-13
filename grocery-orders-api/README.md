@@ -106,6 +106,37 @@ flowchart BT
 Keeping input and output schemas separate prevents a client from controlling
 internal data and prevents internal data from leaking accidentally.
 
+### Engine vs. Session
+
+SQLAlchemy separates database connection management from ORM work:
+
+| Job | Engine | Session |
+|---|---|---|
+| How many | One per database, shared by the whole app | One per operation or request |
+| Lives | As long as the app runs | Inside one `with` block |
+| Knows | URL, driver, and SQL dialect | `ProductRecord` and other ORM objects |
+| Connections | Opens and pools connections, then hands them out | Borrows a connection and returns it |
+| Your rows | Knows nothing about them | Tracks added and changed rows |
+| SQL | Sends SQL down the wire | Writes `INSERT` or `UPDATE` statements from rows |
+| Commit | No role of its own | `commit()` saves changes; `rollback()` undoes them |
+
+The engine is like a desk of available phone lines. The session is one
+conversation that borrows a line for as long as the conversation lasts.
+
+```python
+engine = create_engine(
+    "postgresql+psycopg://grocery:grocery@localhost:5432/grocery"
+)
+
+with Session(engine) as session:
+    session.add(product_row)
+    session.commit()
+```
+
+The engine owns the database connection pool and lifetime. The session owns
+the unit of work: it tracks `ProductRecord` objects, creates SQL from their
+state, and commits or rolls back the transaction.
+
 ### Cursor Pagination
 
 The product page endpoint uses **keyset pagination**:

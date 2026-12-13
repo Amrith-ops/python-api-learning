@@ -101,12 +101,27 @@ class ProductRepository:
 
 
     def list_by_category(self, category: str) -> list[Product]:
-        # Filtering on read means there's no second dict to keep in step
-        # when a product changes category or is deleted.
-        return [p for p in self._products.values() if p.category == category]
+        statement = (
+            select(ProductRecord)
+            .where(ProductRecord.category == category)
+            .order_by(ProductRecord.id)
+        )
+        with Session(engine) as session:
+            product_records = session.scalars(statement).all()
+        return [
+            self.from_productrow(product_record)
+            for product_record in product_records
+        ]
 
     def list_categories(self) -> list[str]:
-        return sorted({p.category for p in self._products.values()})
+        statement = (
+            select(ProductRecord.category)
+            .distinct()
+            .order_by(ProductRecord.category)
+        )
+        with Session(engine) as session:
+            categories = session.scalars(statement).all()
+        return list(categories)
 
     def name_exists(self, name: str) -> bool:
         return any(p.name == name for p in self._products.values())
