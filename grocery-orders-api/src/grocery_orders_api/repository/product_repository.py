@@ -1,6 +1,13 @@
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 from grocery_orders_api.errors.errors import ProductNotFound
 from grocery_orders_api.models.products import Product
+from grocery_orders_api.orm.product_record import ProductRecord
 
+engine = create_engine(
+    "postgresql+psycopg://grocery:grocery@localhost:5432/grocery",
+        echo=True,
+)
 
 class ProductRepository:
     """Stores products. Only saves and fetches: no business rules here."""
@@ -8,6 +15,24 @@ class ProductRepository:
     def __init__(self):
         self._products: dict[int, Product] = {}
         self._next_id = 1
+
+    def to_productrow(product: Product):
+        return ProductRecord(
+            name = product.name,
+            category = product.category,
+            price_paise = product.price_paise,
+            cost_price_paise = product.cost_price_paise,
+            stock = product.stock
+        )
+
+    def from_productrow(product_row: ProductRecord) -> Product:
+        return Product(
+            id = product_row.id,
+            name = product_row.name,
+            price_paise=product_row.price_paise,
+            cost_price_paise=product_row.cost_price_paise,
+            stock=product_row.stock
+        )
 
     def add(self, name: str, category: str, price_paise: int,
             cost_price_paise: int, stock: int) -> Product:
@@ -21,9 +46,21 @@ class ProductRepository:
         )
         self._products[product.id] = product
         self._next_id += 1
-        return product
+        product_row = self.to_productrow(product)
+        with Session(engine) as session:
+            session.add(
+                product_row
+            )
+            session.commit()
+        return self.from_productrow(product_row)
 
     def get(self, product_id: int) -> Product:
+        product = None
+        with Session(engine) as session:
+            row = session.get(ProductRecord, product_id)
+            if row is None:
+                raise ProductNotFound(product_id)
+            product = self.from_productrow(row)
         product = self._products.get(product_id)
         if product is None:
             raise ProductNotFound(product_id)
