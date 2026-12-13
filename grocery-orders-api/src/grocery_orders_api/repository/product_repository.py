@@ -60,10 +60,18 @@ class ProductRepository:
             return self.from_productrow(row)
 
     def save(self, product: Product) -> Product:
-        if product.id not in self._products:
-            raise ProductNotFound(product.id)
-        self._products[product.id] = product
-        return product
+        with Session(engine) as session:
+            row = session.get(ProductRecord, product.id)
+            if row is None:
+                raise ProductNotFound(product.id)
+            row.name = product.name
+            row.category = product.category
+            row.price_paise = product.price_paise
+            row.cost_price_paise = product.cost_price_paise
+            row.stock = product.stock
+            session.commit()
+            session.refresh(row)
+            return self.from_productrow(row)
 
     def delete(self, product_id: int) -> None:
         with Session(engine) as session:
