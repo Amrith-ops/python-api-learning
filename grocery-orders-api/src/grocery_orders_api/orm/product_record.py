@@ -11,3 +11,4 @@ class ProductRecord(Base):
     price_paise: Mapped[int]
     cost_price_paise: Mapped[int]
     stock: Mapped[int]
+    barcode: Mapped[str | None] = mapped_column(nullable=True)
