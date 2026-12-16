@@ -50,23 +50,18 @@ class OrderRepository:
         )
 
     def add(self, customer_id: int, lines: list[OrderLine]) -> Order:
-        raise RuntimeError("crash before saving order")
+    
         order = Order(id=0, customer_id=customer_id, lines=lines)
         order_row = self.to_orderrow(order)
-        with Session(engine) as session:
-            session.add(order_row)
-            session.commit()
-            session.refresh(order_row)
-            session.refresh(order_row, attribute_names=["lines"])
-            return self.from_orderrow(order_row)
+        self.session.add(order_row)
+        self.session.flush()  # sends the INSERTs so ids are filled; no commit
+        return self.from_orderrow(order_row)
 
     def get(self, order_id: int) -> Order:
-        with Session(engine) as session:
-            order_row = session.get(OrderRecord, order_id)
-            if order_row is None:
-                raise OrderNotFound(order_id)
-            session.refresh(order_row, attribute_names=["lines"])
-            return self.from_orderrow(order_row)
+        order_row = self.session.get(OrderRecord, order_id)
+        if order_row is None:
+            raise OrderNotFound(order_id)
+        return self.from_orderrow(order_row)
 
     def list_for_customer(self, customer_id: int) -> list[Order]:
         statement = (
@@ -74,17 +69,13 @@ class OrderRepository:
             .where(OrderRecord.customer_id == customer_id)
             .order_by(OrderRecord.id)
         )
-        with Session(engine) as session:
-            order_rows = session.scalars(statement).all()
-            return [self.from_orderrow(order_row) for order_row in order_rows]
+        order_rows = self.session.scalars(statement).all()
+        return [self.from_orderrow(order_row) for order_row in order_rows]
 
     def update_status(self, order_id: int, status: OrderStatus) -> Order:
-        with Session(engine) as session:
-            order_row = session.get(OrderRecord, order_id)
-            if order_row is None:
-                raise OrderNotFound(order_id)
-            order_row.status = status.value
-            session.commit()
-            session.refresh(order_row)
-            session.refresh(order_row, attribute_names=["lines"])
-            return self.from_orderrow(order_row)
+        order_row = self.session.get(OrderRecord, order_id)
+        if order_row is None:
+            raise OrderNotFound(order_id)
+        order_row.status = status.value
+        # no commit: the unit of work commits once at the end
+        return self.from_orderrow(order_row)

@@ -47,49 +47,41 @@ class ProductRepository:
             stock=stock,
         )
         product_row = self.to_productrow(product)
-        with Session(engine) as session:
-            session.add(product_row)
-            session.commit()
-            session.refresh(product_row)
-            return self.from_productrow(product_row)
+        self.session.add(product_row)
+        self.session.flush()  # sends the INSERT so the row gets its id; no commit
+        return self.from_productrow(product_row)
 
     def get(self, product_id: int) -> Product:
-        with Session(engine) as session:
-            row = session.get(ProductRecord, product_id)
-            if row is None:
-                raise ProductNotFound(product_id)
-            return self.from_productrow(row)
+        row = self.session.get(ProductRecord, product_id)
+        if row is None:
+            raise ProductNotFound(product_id)
+        return self.from_productrow(row)
 
-    def save(self, product: Product) -> Product:        
-        with Session(engine) as session:
-            row = session.get(ProductRecord, product.id)
-            if row is None:
-                raise ProductNotFound(product.id)
-            row.name = product.name
-            row.category = product.category
-            row.price_paise = product.price_paise
-            row.cost_price_paise = product.cost_price_paise
-            row.stock = product.stock
-            # session.commit()
-            # session.refresh(row)
-            return self.from_productrow(row)
+    def save(self, product: Product) -> Product:
+        row = self.session.get(ProductRecord, product.id)
+        if row is None:
+            raise ProductNotFound(product.id)
+        row.name = product.name
+        row.category = product.category
+        row.price_paise = product.price_paise
+        row.cost_price_paise = product.cost_price_paise
+        row.stock = product.stock
+        # no commit: the unit of work commits once at the end
+        return self.from_productrow(row)
 
     def delete(self, product_id: int) -> None:
-        with Session(engine) as session:
-            row = session.get(ProductRecord, product_id)
-            if row is None:
-                raise ProductNotFound(product_id)
-            session.delete(row)
-            session.commit()
+        row = self.session.get(ProductRecord, product_id)
+        if row is None:
+            raise ProductNotFound(product_id)
+        self.session.delete(row)
 
     def list_all(self) -> list[Product]:
-        with Session(engine) as session:
-            statement = select(ProductRecord).order_by(ProductRecord.id)
-            product_rows = session.scalars(statement).all()
-            return [
-                self.from_productrow(product_row)
-                for product_row in product_rows
-            ]
+        statement = select(ProductRecord).order_by(ProductRecord.id)
+        product_rows = self.session.scalars(statement).all()
+        return [
+            self.from_productrow(product_row)
+            for product_row in product_rows
+        ]
 
 
     def list_pages(self, cursor: int | None, limit: int = 2) -> tuple[list[Product], int|None]:
@@ -98,8 +90,7 @@ class ProductRepository:
             statement = statement.where(ProductRecord.id > cursor)
         statement = statement.limit(limit + 1)
 
-        with Session(engine) as session:
-            product_records = session.scalars(statement).all()
+        product_records = self.session.scalars(statement).all()
 
         has_next_page = len(product_records) > limit
         page_records = product_records[:limit]
@@ -115,8 +106,7 @@ class ProductRepository:
             .where(ProductRecord.category == category)
             .order_by(ProductRecord.id)
         )
-        with Session(engine) as session:
-            product_records = session.scalars(statement).all()
+        product_records = self.session.scalars(statement).all()
         return [
             self.from_productrow(product_record)
             for product_record in product_records
@@ -128,8 +118,7 @@ class ProductRepository:
             .distinct()
             .order_by(ProductRecord.category)
         )
-        with Session(engine) as session:
-            categories = session.scalars(statement).all()
+        categories = self.session.scalars(statement).all()
         return list(categories)
 
     def name_exists(self, name: str) -> bool:
