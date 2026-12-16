@@ -7,6 +7,9 @@ class Container:
         self.config = config or {}
         self.final_class_wired = {}
 
+    def register(self, cls, instance):
+        self.final_class_wired[cls] = instance
+
     def build(self, cls):
         """
         Build this class recursively.

@@ -15,8 +15,8 @@ engine = create_engine(
 class OrderRepository:
     """Stores orders. Only saves and fetches: no business rules here."""
 
-    def __init__(self):
-        pass
+    def __init__(self,session: Session):
+        self.session = session
 
     def to_orderrow(self, order: Order) -> OrderRecord:
         return OrderRecord(
@@ -50,6 +50,7 @@ class OrderRepository:
         )
 
     def add(self, customer_id: int, lines: list[OrderLine]) -> Order:
+        raise RuntimeError("crash before saving order")
         order = Order(id=0, customer_id=customer_id, lines=lines)
         order_row = self.to_orderrow(order)
         with Session(engine) as session:

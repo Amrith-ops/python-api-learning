@@ -12,8 +12,9 @@ engine = create_engine(
 class ProductRepository:
     """Stores products. Only saves and fetches: no business rules here."""
 
-    def __init__(self):
+    def __init__(self, session: Session):
         self._products: dict[int, Product] = {}
+        self.session = session
         self._next_id = 1
 
     def to_productrow(self,product: Product):
@@ -59,7 +60,7 @@ class ProductRepository:
                 raise ProductNotFound(product_id)
             return self.from_productrow(row)
 
-    def save(self, product: Product) -> Product:
+    def save(self, product: Product) -> Product:        
         with Session(engine) as session:
             row = session.get(ProductRecord, product.id)
             if row is None:
@@ -69,8 +70,8 @@ class ProductRepository:
             row.price_paise = product.price_paise
             row.cost_price_paise = product.cost_price_paise
             row.stock = product.stock
-            session.commit()
-            session.refresh(row)
+            # session.commit()
+            # session.refresh(row)
             return self.from_productrow(row)
 
     def delete(self, product_id: int) -> None:
